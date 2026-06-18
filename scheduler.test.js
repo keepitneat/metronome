@@ -39,3 +39,61 @@ test('triplets: two subdivisions between each main beat', () => {
   assert.deepEqual(seq.map(e => e.isSubdivision), [false, true, true, false, true, true]);
   assert.deepEqual(seq.map(e => e.isAccent), [true, false, false, false, false, false]);
 });
+
+// append to scheduler.test.js
+import { createScheduler } from './scheduler.js';
+
+// Fake clock + manually-pumped timer. advance(dt) moves the clock then fires
+// the timers that were armed before this step; each tick re-arms a new one
+// (captured for the NEXT advance, since the list is emptied first).
+function harness() {
+  let now = 0;
+  const ctx = { get currentTime() { return now; } };
+  let timers = [];
+  const setTimeoutFn = (fn) => { timers.push(fn); return timers.length; };
+  const clearTimeoutFn = () => { timers = []; };
+  const scheduled = [];
+  const advance = (dt) => { now += dt; const due = timers; timers = []; due.forEach(fn => fn()); };
+  return { ctx, setTimeoutFn, clearTimeoutFn, scheduled, advance };
+}
+
+test('createScheduler schedules beats ahead on the audio clock at EXACT times', () => {
+  const h = harness();
+  const sched = createScheduler({
+    audioContext: h.ctx,
+    getState: () => ({ bpm: 120, beatsPerBar: 4, subdivision: 1 }),
+    onSchedule: (time, info) => h.scheduled.push({ time: +time.toFixed(2), ...info }),
+    setTimeoutFn: h.setTimeoutFn,
+    clearTimeoutFn: h.clearTimeoutFn,
+    lookahead: 25,
+    scheduleAhead: 0.1,
+  });
+  sched.start();
+  for (let i = 0; i < 20; i++) h.advance(0.05); // pump the clock deterministically to t=1.0
+  assert.deepEqual(h.scheduled.map(s => s.time), [0.05, 0.55, 1.05]);
+  assert.deepEqual(h.scheduled.map(s => s.isAccent), [true, false, false]);
+  assert.deepEqual(h.scheduled.map(s => s.beatNumber), [0, 1, 2]);
+  sched.stop();
+});
+
+test('a tempo change applies from the NEXT scheduled beat, with no seam (spec §8)', () => {
+  const h = harness();
+  let bpm = 120;
+  const sched = createScheduler({
+    audioContext: h.ctx,
+    getState: () => ({ bpm, beatsPerBar: 4, subdivision: 1 }),
+    onSchedule: (time, info) => h.scheduled.push({ time: +time.toFixed(2), ...info }),
+    setTimeoutFn: h.setTimeoutFn,
+    clearTimeoutFn: h.clearTimeoutFn,
+    lookahead: 25,
+    scheduleAhead: 0.1,
+  });
+  sched.start();   // beat #0 @0.05; nextNoteTime=0.55 already committed at 120 BPM
+  bpm = 60;        // halve the tempo before 0.55 enters the window
+  for (let i = 0; i < 40; i++) h.advance(0.05); // pump to t=2.0
+  const times = h.scheduled.map(s => s.time);
+  assert.deepEqual(times.slice(0, 3), [0.05, 0.55, 1.55]);
+  assert.equal(+(times[1] - times[0]).toFixed(2), 0.5);
+  assert.equal(+(times[2] - times[1]).toFixed(2), 1.0);
+  sched.stop();
+});
