@@ -7,6 +7,9 @@ import { createTapTempo } from './taptempo.js';
 import { loadState, saveState, setSettings, addPreset, deletePreset } from './presets.js';
 import { THEME_STATES, normalizeTheme, themeAttr } from './theme.js';
 
+// Monotonic counter for collision-safe preset IDs (timestamp alone can repeat in tests)
+let presetSeq = 0;
+
 // --------------------------------------------------------------------------
 // wireUp: inject document, window, storage, makeAudioContext, promptFn
 // Returns an api object (for testing hooks).
@@ -186,16 +189,16 @@ export function wireUp({
     if (!info.isSubdivision) {
       beatQueue.push({ time, beatNumber: info.beatNumber });
       // Keep queue from growing unboundedly — discard entries older than 10 beats
+      // keep ~5 bars of scheduled beats; older ones are evicted by getBeatWindow
       if (beatQueue.length > 20) beatQueue.splice(0, beatQueue.length - 20);
       // Update beat dots immediately (visual feedback on schedule)
       renderDots(info.currentBeat);
-      elBeatDots.setAttribute('aria-label', `Beat ${info.currentBeat + 1} of ${state.settings.beatsPerBar}`);
     }
 
     // Pulse-ring flash on each MAIN beat
     if (!info.isSubdivision && state.settings.visual === 'pulse') {
       elPulseRing.classList.add('beat');
-      win.setTimeout(() => elPulseRing.classList.remove('beat'), 80);
+      win.setTimeout(() => elPulseRing.classList.remove('beat'), 80); // 80ms pulse flash
     }
   }
 
@@ -259,7 +262,7 @@ export function wireUp({
 
   function startMetronome() {
     ensureAudio();
-    audioContext.resume();
+    audioContext.resume(); // fire-and-forget: first beat is scheduled ~lookahead later, context is running in time
     ensureScheduler();
     ensurePendulum();
     beatQueue.length = 0;
@@ -367,7 +370,7 @@ export function wireUp({
   elSavePreset.addEventListener('click', () => {
     const name = promptFn('Preset name');
     if (!name) return;
-    const id = 'p' + (state.presets.length + 1) + '-' + name;
+    const id = 'p' + Date.now().toString(36) + '-' + (++presetSeq);
     state = addPreset(state, id, name, { ...state.settings });
     persist();
     renderPresets();
@@ -375,10 +378,10 @@ export function wireUp({
 
   // ── Keyboard ──────────────────────────────────────────────────────────────
   document.addEventListener('keydown', (e) => {
-    const tag = document.activeElement && document.activeElement.tagName
-      ? document.activeElement.tagName.toLowerCase()
-      : '';
-    const isEditable = tag === 'input' || tag === 'select' || tag === 'textarea';
+    const el = document.activeElement;
+    const tag = el ? el.tagName.toLowerCase() : '';
+    const isEditable = tag === 'input' || tag === 'select' || tag === 'textarea'
+      || (el && el.isContentEditable);
 
     if (e.key === ' ' && !isEditable) {
       e.preventDefault();
