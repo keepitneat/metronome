@@ -1,1 +1,426 @@
-// bootstrap — filled in a later task
+// app.js — wires all modules to the DOM.
+import { clampBpm, clampBeatsPerBar, clampSubdivision, tempoMarking } from './tempo.js';
+import { createScheduler } from './scheduler.js';
+import { SOUNDS, voice, playClick } from './sound.js';
+import { createPendulum } from './pendulum.js';
+import { createTapTempo } from './taptempo.js';
+import { loadState, saveState, setSettings, addPreset, deletePreset } from './presets.js';
+import { THEME_STATES, normalizeTheme, themeAttr } from './theme.js';
+
+// --------------------------------------------------------------------------
+// wireUp: inject document, window, storage, makeAudioContext, promptFn
+// Returns an api object (for testing hooks).
+// --------------------------------------------------------------------------
+export function wireUp({
+  document,
+  window: win,
+  storage,
+  makeAudioContext = () => new (win.AudioContext || win.webkitAudioContext)(),
+  promptFn = (msg) => win.prompt(msg),
+} = {}) {
+
+  // ── State ────────────────────────────────────────────────────────────────
+  let state = loadState(storage);
+
+  // ── Audio (lazy — created on first Start) ───────────────────────────────
+  let audioContext = null;
+  let scheduler = null;
+  let pendulum = null;
+
+  // Beat queue: { time, beatNumber }[] for getBeatWindow()
+  const beatQueue = [];
+
+  // ── Theme initialization ─────────────────────────────────────────────────
+  let currentTheme = normalizeTheme(storage.getItem('theme'));
+  applyTheme(currentTheme);
+
+  // ── DOM refs ─────────────────────────────────────────────────────────────
+  const $ = (id) => document.getElementById(id);
+  const elBpm        = $('bpm');
+  const elTempoMark  = $('tempo-mark');
+  const elSigLabel   = $('sig-label');
+  const elBeats      = $('beats');
+  const elBpmSlider  = $('bpm-slider');
+  const elBpmDown    = $('bpm-down');
+  const elBpmUp      = $('bpm-up');
+  const elTap        = $('tap');
+  const elBeatsDown  = $('beats-down');
+  const elBeatsUp    = $('beats-up');
+  const elSubdivision = $('subdivision');
+  const elSound      = $('sound');
+  const elVisualToggle = $('visual-toggle');
+  const elStart      = $('start');
+  const elSavePreset = $('save-preset');
+  const elPresetList = $('preset-list');
+  const elPendulum   = $('pendulum');
+  const elArm        = $('arm');
+  const elPulseRing  = $('pulse-ring');
+  const elBeatDots   = $('beat-dots');
+  const elThemeToggle = $('theme-toggle');
+
+  // ── Tap tempo ────────────────────────────────────────────────────────────
+  const tapper = createTapTempo({ resetGapMs: 2000, maxTaps: 4 });
+
+  // ── Render helpers ────────────────────────────────────────────────────────
+  function renderBpm() {
+    const bpm = state.settings.bpm;
+    elBpm.textContent = String(bpm);
+    elTempoMark.textContent = tempoMarking(bpm);
+    elBpmSlider.value = String(bpm);
+    elBpmSlider.setAttribute('aria-valuenow', String(bpm));
+  }
+
+  function renderSig() {
+    const b = state.settings.beatsPerBar;
+    elBeats.textContent = String(b);
+    elSigLabel.textContent = `${b}/4`;
+  }
+
+  function renderDots(activeBeat) {
+    const b = state.settings.beatsPerBar;
+    // Rebuild dots if count changed
+    if (elBeatDots.children.length !== b) {
+      elBeatDots.innerHTML = '';
+      for (let i = 0; i < b; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'dot' + (i === 0 ? ' beat-one' : '');
+        elBeatDots.appendChild(dot);
+      }
+    }
+    // Highlight active beat
+    const dots = elBeatDots.querySelectorAll('.dot');
+    dots.forEach((dot, i) => {
+      dot.classList.toggle('active', i === activeBeat);
+    });
+    const beatLabel = activeBeat !== undefined ? activeBeat + 1 : 1;
+    elBeatDots.setAttribute('aria-label', `Beat ${beatLabel} of ${b}`);
+  }
+
+  function resetDots() {
+    renderDots(undefined);
+  }
+
+  function renderVisualMode() {
+    const mode = state.settings.visual;
+    elPendulum.classList.toggle('mode-pendulum', mode === 'pendulum');
+    elPendulum.classList.toggle('mode-pulse', mode === 'pulse');
+    elVisualToggle.textContent = mode === 'pendulum' ? 'Pendulum' : 'Pulse';
+  }
+
+  function renderPresets() {
+    elPresetList.innerHTML = '';
+    state.presets.forEach((preset) => {
+      const li = document.createElement('li');
+      // LOAD button must be first inside the li (test relies on this)
+      const loadBtn = document.createElement('button');
+      loadBtn.textContent = preset.name;
+      loadBtn.setAttribute('aria-label', `Load preset ${preset.name}`);
+      loadBtn.addEventListener('click', () => {
+        state = setSettings(state, preset.settings);
+        renderAll();
+        persist();
+      });
+      const delBtn = document.createElement('button');
+      delBtn.textContent = '×';
+      delBtn.setAttribute('aria-label', `Delete preset ${preset.name}`);
+      delBtn.addEventListener('click', () => {
+        state = deletePreset(state, preset.id);
+        renderPresets();
+        persist();
+      });
+      li.appendChild(loadBtn);
+      li.appendChild(delBtn);
+      elPresetList.appendChild(li);
+    });
+  }
+
+  function populateSoundSelect() {
+    elSound.innerHTML = '';
+    SOUNDS.forEach(({ id, label }) => {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = label;
+      elSound.appendChild(opt);
+    });
+    elSound.value = state.settings.sound;
+  }
+
+  function renderAll() {
+    renderBpm();
+    renderSig();
+    renderDots(undefined);
+    renderVisualMode();
+    elSubdivision.value = String(state.settings.subdivision);
+    elSound.value = state.settings.sound;
+    renderPresets();
+  }
+
+  function persist() {
+    saveState(storage, state);
+  }
+
+  // ── Theme helpers ─────────────────────────────────────────────────────────
+  function applyTheme(theme) {
+    const attr = themeAttr(theme);
+    if (attr) {
+      document.documentElement.setAttribute('data-theme', attr);
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+  }
+
+  // ── Audio / scheduler helpers ─────────────────────────────────────────────
+  function getSchedulerState() {
+    return {
+      bpm: state.settings.bpm,
+      beatsPerBar: state.settings.beatsPerBar,
+      subdivision: state.settings.subdivision,
+    };
+  }
+
+  function onSchedule(time, info) {
+    // Play audio click
+    playClick(audioContext, time, voice(state.settings.sound, info));
+
+    // Track main beats in the beat queue for getBeatWindow()
+    if (!info.isSubdivision) {
+      beatQueue.push({ time, beatNumber: info.beatNumber });
+      // Keep queue from growing unboundedly — discard entries older than 10 beats
+      if (beatQueue.length > 20) beatQueue.splice(0, beatQueue.length - 20);
+      // Update beat dots immediately (visual feedback on schedule)
+      renderDots(info.currentBeat);
+      elBeatDots.setAttribute('aria-label', `Beat ${info.currentBeat + 1} of ${state.settings.beatsPerBar}`);
+    }
+
+    // Pulse-ring flash on each MAIN beat
+    if (!info.isSubdivision && state.settings.visual === 'pulse') {
+      elPulseRing.classList.add('beat');
+      win.setTimeout(() => elPulseRing.classList.remove('beat'), 80);
+    }
+  }
+
+  // getBeatWindow: returns { prevTime, nextTime, prevBeatNumber } or null
+  function getBeatWindow() {
+    if (!audioContext) return null;
+    const now = audioContext.currentTime;
+    // Find the two main-beat entries bracketing now
+    let prev = null;
+    let next = null;
+    for (const entry of beatQueue) {
+      if (entry.time <= now) {
+        if (!prev || entry.time > prev.time) prev = entry;
+      } else {
+        if (!next || entry.time < next.time) next = entry;
+      }
+    }
+    if (!prev || !next) return null;
+    // Evict entries strictly older than prevTime
+    const keepFrom = prev.time;
+    const toEvict = beatQueue.findIndex(e => e.time >= keepFrom);
+    if (toEvict > 0) beatQueue.splice(0, toEvict);
+    return { prevTime: prev.time, nextTime: next.time, prevBeatNumber: prev.beatNumber };
+  }
+
+  function ensureAudio() {
+    if (!audioContext) {
+      audioContext = makeAudioContext();
+    }
+  }
+
+  function ensureScheduler() {
+    if (!scheduler) {
+      scheduler = createScheduler({
+        audioContext,
+        getState: getSchedulerState,
+        onSchedule,
+        setTimeoutFn: (fn, ms) => win.setTimeout(fn, ms),
+        clearTimeoutFn: (id) => win.clearTimeout(id),
+      });
+    }
+  }
+
+  function ensurePendulum() {
+    if (!pendulum) {
+      pendulum = createPendulum({
+        audioContext,
+        getState: () => ({ bpm: state.settings.bpm }),
+        getBeatWindow,
+        armEl: elArm,
+        rafFn: (fn) => win.requestAnimationFrame(fn),
+        cafFn: (id) => win.cancelAnimationFrame(id),
+      });
+    }
+  }
+
+  // ── Start / Stop ──────────────────────────────────────────────────────────
+  function isRunning() {
+    return scheduler && scheduler.isRunning();
+  }
+
+  function startMetronome() {
+    ensureAudio();
+    audioContext.resume();
+    ensureScheduler();
+    ensurePendulum();
+    beatQueue.length = 0;
+    scheduler.start();
+    pendulum.start();
+    elStart.setAttribute('aria-pressed', 'true');
+    elStart.textContent = '■ Stop';
+  }
+
+  function stopMetronome() {
+    if (scheduler) scheduler.stop();
+    if (pendulum) pendulum.stop();
+    elStart.setAttribute('aria-pressed', 'false');
+    elStart.textContent = '▶ Start';
+    resetDots();
+  }
+
+  function toggleStart() {
+    if (isRunning()) {
+      stopMetronome();
+    } else {
+      startMetronome();
+    }
+  }
+
+  // ── Control event handlers ────────────────────────────────────────────────
+
+  elBpmSlider.addEventListener('input', () => {
+    state = setSettings(state, { bpm: clampBpm(Number(elBpmSlider.value)) });
+    renderBpm();
+    persist();
+  });
+
+  elBpmDown.addEventListener('click', () => {
+    state = setSettings(state, { bpm: clampBpm(state.settings.bpm - 1) });
+    renderBpm();
+    persist();
+  });
+
+  elBpmUp.addEventListener('click', () => {
+    state = setSettings(state, { bpm: clampBpm(state.settings.bpm + 1) });
+    renderBpm();
+    persist();
+  });
+
+  elTap.addEventListener('click', () => {
+    const now = (win.performance && typeof win.performance.now === 'function')
+      ? win.performance.now()
+      : Date.now();
+    const bpm = tapper.tap(now);
+    if (bpm !== null) {
+      state = setSettings(state, { bpm });
+      renderBpm();
+      persist();
+    }
+  });
+
+  elBeatsDown.addEventListener('click', () => {
+    state = setSettings(state, { beatsPerBar: clampBeatsPerBar(state.settings.beatsPerBar - 1) });
+    renderSig();
+    renderDots(undefined);
+    persist();
+  });
+
+  elBeatsUp.addEventListener('click', () => {
+    state = setSettings(state, { beatsPerBar: clampBeatsPerBar(state.settings.beatsPerBar + 1) });
+    renderSig();
+    renderDots(undefined);
+    persist();
+  });
+
+  elSubdivision.addEventListener('change', () => {
+    state = setSettings(state, { subdivision: clampSubdivision(Number(elSubdivision.value)) });
+    persist();
+  });
+
+  elSound.addEventListener('change', () => {
+    state = setSettings(state, { sound: elSound.value });
+    persist();
+  });
+
+  elVisualToggle.addEventListener('click', () => {
+    const next = state.settings.visual === 'pendulum' ? 'pulse' : 'pendulum';
+    state = setSettings(state, { visual: next });
+    renderVisualMode();
+    persist();
+    // If running, restart pendulum for the new mode
+    if (isRunning() && pendulum) {
+      pendulum.stop();
+      pendulum = null;
+      ensurePendulum();
+      pendulum.start();
+    }
+  });
+
+  elStart.addEventListener('click', toggleStart);
+
+  elThemeToggle.addEventListener('click', () => {
+    const idx = THEME_STATES.indexOf(currentTheme);
+    currentTheme = THEME_STATES[(idx + 1) % THEME_STATES.length];
+    storage.setItem('theme', currentTheme);
+    applyTheme(currentTheme);
+  });
+
+  elSavePreset.addEventListener('click', () => {
+    const name = promptFn('Preset name');
+    if (!name) return;
+    const id = 'p' + (state.presets.length + 1) + '-' + name;
+    state = addPreset(state, id, name, { ...state.settings });
+    persist();
+    renderPresets();
+  });
+
+  // ── Keyboard ──────────────────────────────────────────────────────────────
+  document.addEventListener('keydown', (e) => {
+    const tag = document.activeElement && document.activeElement.tagName
+      ? document.activeElement.tagName.toLowerCase()
+      : '';
+    const isEditable = tag === 'input' || tag === 'select' || tag === 'textarea';
+
+    if (e.key === ' ' && !isEditable) {
+      e.preventDefault();
+      toggleStart();
+    } else if (e.key === 'ArrowUp' && !isEditable) {
+      e.preventDefault();
+      state = setSettings(state, { bpm: clampBpm(state.settings.bpm + 1) });
+      renderBpm();
+      persist();
+    } else if (e.key === 'ArrowDown' && !isEditable) {
+      e.preventDefault();
+      state = setSettings(state, { bpm: clampBpm(state.settings.bpm - 1) });
+      renderBpm();
+      persist();
+    } else if ((e.key === 't' || e.key === 'T') && !isEditable) {
+      const now = (win.performance && typeof win.performance.now === 'function')
+        ? win.performance.now()
+        : Date.now();
+      const bpm = tapper.tap(now);
+      if (bpm !== null) {
+        state = setSettings(state, { bpm });
+        renderBpm();
+        persist();
+      }
+    }
+  });
+
+  // ── Initial render ────────────────────────────────────────────────────────
+  populateSoundSelect();
+  renderAll();
+
+  // Return api for tests
+  return {
+    getState: () => state,
+    toggleStart,
+    startMetronome,
+    stopMetronome,
+    isRunning,
+  };
+}
+
+// ── Browser bootstrap (not executed in test/Node environment) ───────────────
+if (typeof window !== 'undefined' && window.document) {
+  wireUp({ document: window.document, window, storage: window.localStorage });
+}
