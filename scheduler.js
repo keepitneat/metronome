@@ -17,6 +17,8 @@ export function nextEvent(state) {
   return { isAccent, isSubdivision, interval, currentBeat: nextBeat, currentSub: nextSub };
 }
 
+const LEAD_IN_SECONDS = 0.05; // delay before the first beat fires after start()
+
 export function createScheduler({
   audioContext,
   getState,
@@ -60,7 +62,7 @@ export function createScheduler({
       if (running) return;
       running = true;
       beat = 0; sub = 0; beatNumber = -1;
-      nextNoteTime = audioContext.currentTime + 0.05; // small lead-in
+      nextNoteTime = audioContext.currentTime + LEAD_IN_SECONDS;
       tick();
     },
     stop() {

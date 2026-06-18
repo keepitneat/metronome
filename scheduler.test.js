@@ -1,7 +1,7 @@
 // scheduler.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nextEvent } from './scheduler.js';
+import { nextEvent, createScheduler } from './scheduler.js';
 
 // Walk the sequencer N events, collecting the flags emitted for each.
 function walk(start, n) {
@@ -40,20 +40,18 @@ test('triplets: two subdivisions between each main beat', () => {
   assert.deepEqual(seq.map(e => e.isAccent), [true, false, false, false, false, false]);
 });
 
-// append to scheduler.test.js
-import { createScheduler } from './scheduler.js';
-
 // Fake clock + manually-pumped timer. advance(dt) moves the clock then fires
 // the timers that were armed before this step; each tick re-arms a new one
 // (captured for the NEXT advance, since the list is emptied first).
 function harness() {
   let now = 0;
   const ctx = { get currentTime() { return now; } };
-  let timers = [];
-  const setTimeoutFn = (fn) => { timers.push(fn); return timers.length; };
-  const clearTimeoutFn = () => { timers = []; };
+  let nextId = 1;
+  const timers = new Map();
+  const setTimeoutFn = (fn) => { const id = nextId++; timers.set(id, fn); return id; };
+  const clearTimeoutFn = (id) => { timers.delete(id); };
   const scheduled = [];
-  const advance = (dt) => { now += dt; const due = timers; timers = []; due.forEach(fn => fn()); };
+  const advance = (dt) => { now += dt; const due = [...timers.values()]; timers.clear(); due.forEach(fn => fn()); };
   return { ctx, setTimeoutFn, clearTimeoutFn, scheduled, advance };
 }
 
