@@ -239,7 +239,9 @@ body {
   position: absolute;
   bottom: 24px;          /* rests at pivot level */
   left: 50%;
-  transform: translateX(-50%) rotate(0deg);
+  margin-left: calc(var(--weight-size) / -2);  /* centers arm without transform */
+  width: var(--weight-size);                    /* explicit width = weight diameter */
+  transform: rotate(0deg);
   transform-origin: bottom center;
   display: flex;
   flex-direction: column;
