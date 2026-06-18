@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Just the Metronome favicon — simplified metronome glyph at small scale. -->
+  <rect width="32" height="32" rx="5" fill="#f4efe6"/>
+
+  <!-- Body trapezoid -->
+  <polygon points="9,27 23,27 21,9 11,9" fill="#047857"/>
+
+  <!-- Top cap -->
+  <polygon points="16,4 12,9 20,9" fill="#047857"/>
+
+  <!-- Pendulum rod -->
+  <line x1="16" y1="10" x2="21" y2="22" stroke="#f4efe6" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- Brass weight -->
+  <rect x="18" y="18" width="6" height="4" rx="1" fill="#b5762f"/>
+
+  <!-- Pivot dot -->
+  <circle cx="16" cy="10" r="1.5" fill="#f4efe6"/>
+
+  <!-- Base strip -->
+  <rect x="8" y="27" width="16" height="2" rx="1" fill="#065f46"/>
+</svg>

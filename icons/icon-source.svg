@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Just the Metronome — icon source. Warm-paper background + green pendulum body + brass weight. -->
+  <rect width="512" height="512" rx="96" fill="#f4efe6"/>
+
+  <!-- Metronome trapezoid body (wider at bottom, narrower at top) -->
+  <polygon points="176,420 336,420 310,140 202,140" fill="#047857"/>
+
+  <!-- Inner body highlight (lighter green panel) -->
+  <polygon points="210,400 302,400 282,165 230,165" fill="#065f46"/>
+
+  <!-- Top cap / pyramid tip -->
+  <polygon points="256,80 222,140 290,140" fill="#047857"/>
+
+  <!-- Pendulum rod: pivots from top-center of body -->
+  <line x1="256" y1="148" x2="316" y2="320" stroke="#f4efe6" stroke-width="10" stroke-linecap="round"/>
+
+  <!-- Brass weight (slider block on the rod) -->
+  <rect x="296" y="270" width="46" height="26" rx="5" fill="#b5762f"/>
+  <!-- Weight highlight -->
+  <rect x="298" y="272" width="42" height="8" rx="3" fill="#d4954a" opacity="0.6"/>
+
+  <!-- Pivot dot at top of rod -->
+  <circle cx="256" cy="150" r="9" fill="#f4efe6"/>
+
+  <!-- Bottom base strip -->
+  <rect x="160" y="418" width="192" height="22" rx="6" fill="#065f46"/>
+
+  <!-- Tick marks on body sides (decorative) -->
+  <line x1="237" y1="200" x2="248" y2="200" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+  <line x1="233" y1="240" x2="248" y2="240" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+  <line x1="230" y1="280" x2="248" y2="280" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+  <line x1="228" y1="320" x2="248" y2="320" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+  <line x1="226" y1="360" x2="248" y2="360" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+</svg>
