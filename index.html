@@ -15,7 +15,144 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main id="app"><h1>Just the Metronome</h1></main>
+  <!-- ─── Header ──────────────────────────────────────────────────── -->
+  <header class="app-header">
+    <span class="app-title">Just the Metronome</span>
+    <!-- Three-state theme toggle (system → light → dark, managed by theme.js) -->
+    <button id="theme-toggle" aria-label="Theme" aria-pressed="false" class="icon-btn theme-btn">
+      <!-- Sun icon (light) -->
+      <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="4"/>
+        <line x1="12" y1="2" x2="12" y2="4"/>
+        <line x1="12" y1="20" x2="12" y2="22"/>
+        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+        <line x1="2" y1="12" x2="4" y2="12"/>
+        <line x1="20" y1="12" x2="22" y2="12"/>
+        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+      </svg>
+    </button>
+  </header>
+
+  <main id="app">
+
+    <!-- ─── Pendulum / Pulse stage ─────────────────────────────────── -->
+    <!--
+      Mode classes (managed by app.js):
+        #pendulum.mode-pendulum  →  arm visible, pulse-ring hidden
+        #pendulum.mode-pulse     →  arm hidden, pulse-ring visible
+
+      Beat flash (toggled by app.js each beat):
+        .beat class added momentarily to #pulse-ring for a per-beat flash/scale
+    -->
+    <div id="pendulum" class="mode-pendulum" aria-hidden="true">
+      <!-- Arm: JS sets style.transform = rotate(Xdeg). NO CSS transition on
+           transform — any CSS transition fights the rAF loop and causes drift. -->
+      <div id="arm">
+        <div class="arm-weight"></div>
+        <div class="arm-rod"></div>
+        <div class="arm-pivot"></div>
+      </div>
+
+      <!-- Pulse ring: shown in pulse mode only, flashes on each beat via .beat -->
+      <div id="pulse-ring"></div>
+    </div>
+
+    <!-- Beat-indicator dots: app.js updates aria-label dynamically -->
+    <div id="beat-dots" role="img" aria-label="Beat 1 of 4" class="beat-dots"></div>
+
+    <!-- ─── Readout ─────────────────────────────────────────────────── -->
+    <section class="readout" aria-label="Current tempo">
+      <output id="bpm" aria-live="polite">120</output>
+      <div class="readout-meta">
+        <span class="readout-label">BPM</span>
+        <span id="tempo-mark">Allegro</span>
+        <span class="readout-sep" aria-hidden="true">·</span>
+        <span id="sig-label">4/4</span>
+      </div>
+    </section>
+
+    <!-- ─── Tempo controls ──────────────────────────────────────────── -->
+    <section class="controls-section" aria-label="Tempo controls">
+      <div class="slider-row">
+        <input
+          type="range"
+          id="bpm-slider"
+          min="30"
+          max="250"
+          step="1"
+          value="120"
+          aria-label="Tempo (BPM)"
+          aria-valuemin="30"
+          aria-valuemax="250"
+          aria-valuenow="120"
+        >
+      </div>
+      <div class="tempo-stepper">
+        <button id="bpm-down" aria-label="Decrease tempo" class="step-btn">−</button>
+        <button id="tap" aria-label="Tap tempo" class="tap-btn">Tap</button>
+        <button id="bpm-up" aria-label="Increase tempo" class="step-btn">+</button>
+      </div>
+    </section>
+
+    <!-- ─── Time signature stepper ──────────────────────────────────── -->
+    <section class="controls-section sig-section" aria-label="Time signature">
+      <div class="sig-stepper">
+        <label class="control-label" id="beats-label">Beats per bar</label>
+        <div class="stepper-row" role="group" aria-labelledby="beats-label">
+          <button id="beats-down" aria-label="Fewer beats per bar" class="step-btn">−</button>
+          <span id="beats" class="stepper-value">4</span>
+          <button id="beats-up" aria-label="More beats per bar" class="step-btn">+</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── Options row (subdivision + sound) ──────────────────────── -->
+    <section class="controls-section options-row" aria-label="Sound options">
+      <div class="option-group">
+        <label class="control-label" for="subdivision">Subdivision</label>
+        <select id="subdivision" aria-label="Subdivision">
+          <option value="1">None</option>
+          <option value="2">Eighths</option>
+          <option value="3">Triplets</option>
+          <option value="4">Sixteenths</option>
+        </select>
+      </div>
+      <div class="option-group">
+        <label class="control-label" for="sound">Click sound</label>
+        <!-- Options populated by app.js from SOUNDS -->
+        <select id="sound" aria-label="Click sound"></select>
+      </div>
+    </section>
+
+    <!-- ─── Visual mode toggle ──────────────────────────────────────── -->
+    <section class="controls-section visual-row" aria-label="Visual mode">
+      <button id="visual-toggle" aria-label="Toggle pendulum or pulse" class="mode-btn">Pendulum</button>
+    </section>
+
+    <!-- ─── Start/stop ──────────────────────────────────────────────── -->
+    <div class="start-row">
+      <button id="start" aria-pressed="false" class="start-btn">▶ Start</button>
+    </div>
+
+    <!-- ─── Presets ─────────────────────────────────────────────────── -->
+    <section class="presets-section" aria-label="Presets">
+      <div class="presets-header">
+        <h2 class="presets-heading">Presets</h2>
+        <button id="save-preset" class="save-preset-btn">Save preset</button>
+      </div>
+      <ul id="preset-list" aria-label="Saved presets"></ul>
+    </section>
+
+  </main>
+
+  <!-- ─── Footer ──────────────────────────────────────────────────── -->
+  <footer class="app-footer">
+    <a href="https://keepitneat.app">keepitneat.app</a>
+  </footer>
+
   <script type="module" src="app.js"></script>
 </body>
 </html>
