@@ -157,6 +157,18 @@ test('accent-toggle: second click flips aria-checked back to "true"', () => {
   assert.equal(toggle.getAttribute('aria-checked'), 'true');
 });
 
+test('accent-toggle: turning accent OFF drops the beat-one emphasis from the first dot', () => {
+  // The wired result, not just the toggle: with accent off, beat 1 must render
+  // like any other beat (no enlarged/green dot). Default accent is on.
+  const { document } = setup();
+  const firstDot = () => document.querySelector('#beat-dots .dot');
+  assert.ok(firstDot().classList.contains('beat-one'), 'beat 1 emphasized while accent on');
+  document.getElementById('accent-toggle').click(); // accent → off
+  const dots = [...document.querySelectorAll('#beat-dots .dot')];
+  assert.ok(dots.length > 0);
+  assert.ok(!dots.some((d) => d.classList.contains('beat-one')), 'no dot emphasized while accent off');
+});
+
 // ── Feature A: click-to-edit BPM ─────────────────────────────────────────
 
 test('click-to-edit BPM: bpm-input is hidden by default', () => {

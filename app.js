@@ -218,8 +218,7 @@ export function wireUp({
     // Track main beats in the beat queue for getBeatWindow()
     if (!info.isSubdivision) {
       beatQueue.push({ time, beatNumber: info.beatNumber });
-      // Keep queue from growing unboundedly — discard entries older than 10 beats
-      // keep ~5 bars of scheduled beats; older ones are evicted by getBeatWindow
+      // Keep the last 20 main beats; getBeatWindow() evicts past ones as time advances.
       if (beatQueue.length > 20) beatQueue.splice(0, beatQueue.length - 20);
       // Update beat dots immediately (visual feedback on schedule)
       renderDots(info.currentBeat);
@@ -325,6 +324,7 @@ export function wireUp({
   }
 
   function commitBpmEdit() {
+    if (elBpmInput.hidden) return; // already committed/closed — keep change/Enter/blur idempotent
     const val = clampBpm(Number(elBpmInput.value));
     state = setSettings(state, { bpm: val });
     renderBpm();
