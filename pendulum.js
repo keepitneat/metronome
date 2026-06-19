@@ -17,6 +17,28 @@ export function swingAmplitude(bpm) {
   return MAX_ANGLE * (1 - (1 - MIN_AMP_FACTOR) * over);
 }
 
+// Compute the swing window for the current audio time from the scheduled-beat queue.
+// Returns { prevTime, nextTime, prevBeatNumber } or null before the first beat.
+// The scheduler only queues beats a short time ahead, so when the next beat isn't
+// scheduled yet we PREDICT it from the tempo (prevTime + beatSeconds). Without this the
+// window would be null for most of each beat and the arm would freeze, then lurch — so
+// prediction is what makes the swing continuous. No drift: prevTime is a real audio-clock
+// beat, and the actual next beat lands at prevTime + beatSeconds at steady tempo.
+export function beatWindow(queue, now, beatSeconds) {
+  let prev = null;
+  let next = null;
+  for (const e of queue) {
+    if (e.time <= now) {
+      if (!prev || e.time > prev.time) prev = e;
+    } else if (!next || e.time < next.time) {
+      next = e;
+    }
+  }
+  if (!prev) return null; // before the first beat — nothing to anchor the swing to
+  const nextTime = next ? next.time : prev.time + beatSeconds;
+  return { prevTime: prev.time, nextTime, prevBeatNumber: prev.beatNumber };
+}
+
 // rAF loop — reads the audio clock and the scheduled-beat window, sets the arm transform.
 // getBeatWindow() returns { prevTime, nextTime, prevBeatNumber } (the two scheduled MAIN-beat
 // times bracketing audioContext.currentTime, with prevBeatNumber the absolute index of prevTime)

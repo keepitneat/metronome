@@ -1,8 +1,8 @@
 // app.js — wires all modules to the DOM.
-import { clampBpm, clampBeatsPerBar, clampSubdivision, tempoMarking } from './tempo.js';
+import { clampBpm, clampBeatsPerBar, clampSubdivision, tempoMarking, secondsPerBeat } from './tempo.js';
 import { createScheduler } from './scheduler.js';
 import { SOUNDS, voice, playClick } from './sound.js';
-import { createPendulum } from './pendulum.js';
+import { createPendulum, beatWindow } from './pendulum.js';
 import { createTapTempo } from './taptempo.js';
 import { loadState, saveState, setSettings, addPreset, deletePreset } from './presets.js';
 import { THEME_STATES, normalizeTheme, themeAttr } from './theme.js';
@@ -226,26 +226,19 @@ export function wireUp({
     }
   }
 
-  // getBeatWindow: returns { prevTime, nextTime, prevBeatNumber } or null
+  // getBeatWindow: returns { prevTime, nextTime, prevBeatNumber } or null.
+  // Delegates the (pure, tested) windowing to beatWindow(), which predicts the next beat
+  // from tempo when it isn't scheduled yet — so the arm sweeps continuously instead of
+  // freezing between the scheduler's short look-ahead bursts.
   function getBeatWindow() {
     if (!audioContext) return null;
     const now = audioContext.currentTime;
-    // Find the two main-beat entries bracketing now
-    let prev = null;
-    let next = null;
-    for (const entry of beatQueue) {
-      if (entry.time <= now) {
-        if (!prev || entry.time > prev.time) prev = entry;
-      } else {
-        if (!next || entry.time < next.time) next = entry;
-      }
-    }
-    if (!prev || !next) return null;
-    // Evict entries strictly older than prevTime
-    const keepFrom = prev.time;
-    const toEvict = beatQueue.findIndex(e => e.time >= keepFrom);
+    const win = beatWindow(beatQueue, now, secondsPerBeat(state.settings.bpm));
+    if (!win) return null;
+    // Evict entries strictly older than prevTime (keep the bracketing pair alive)
+    const toEvict = beatQueue.findIndex(e => e.time >= win.prevTime);
     if (toEvict > 0) beatQueue.splice(0, toEvict);
-    return { prevTime: prev.time, nextTime: next.time, prevBeatNumber: prev.beatNumber };
+    return win;
   }
 
   function ensureAudio() {
