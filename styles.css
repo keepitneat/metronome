@@ -833,6 +833,14 @@ body {
   grid-area: bpm-cell;
 }
 
+/* The ID/class display rules below outrank the `hidden` attribute's implicit
+   display:none, so make `hidden` win explicitly — otherwise the display and the
+   input both render in the shared cell (double number) while editing. */
+#bpm[hidden],
+.bpm-inline-input[hidden] {
+  display: none;
+}
+
 /* Big BPM number */
 #bpm {
   font-family: var(--mono);
