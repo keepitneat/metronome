@@ -69,7 +69,7 @@
   /* Pendulum stage sizing */
   --stage-size: min(300px, 80vw);
   --arm-width: 5px;
-  --arm-height: calc(var(--stage-size) * 0.5);
+  --arm-height: calc(var(--stage-size) * 0.78);
   --weight-size: 28px;
 }
 
@@ -224,7 +224,9 @@ body {
 #pendulum {
   position: relative;
   width: var(--stage-size);
-  height: var(--stage-size);
+  /* Hug the arm height (plus headroom for the swung tip) instead of a full
+     square — a full square left the whole top half empty on mobile. */
+  height: calc(var(--arm-height) + var(--weight-size));
   margin: 0 auto;
   display: flex;
   align-items: flex-end;
@@ -819,7 +821,7 @@ body {
 .bpm-display-row {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.9rem;
 }
 
 /* Shared slot: #bpm and #bpm-input occupy the same space.
