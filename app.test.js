@@ -10,11 +10,33 @@ function setup() {
   const dom = new JSDOM(html, { pretendToBeVisual: true });
   const { document } = dom.window;
   const storage = (() => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k,v)=>m.set(k,String(v)) }; })();
+
+  // Full mock — createOscillator needs frequency.setValueAtTime + exponentialRampToValueAtTime
+  // to match what sound.js actually calls (line 103–105).
+  const makeFrequency = () => ({
+    value: 0,
+    setValueAtTime() {},
+    exponentialRampToValueAtTime() {},
+  });
+  const makeGain = () => ({
+    gain: {
+      value: 0,
+      setValueAtTime() {},
+      linearRampToValueAtTime() {},
+      exponentialRampToValueAtTime() {},
+    },
+    connect(n) { return n; },
+  });
   const audioContext = {
     currentTime: 0, state: 'suspended',
     resume() { this.state = 'running'; return Promise.resolve(); },
-    createOscillator: () => ({ type:'', frequency:{ value:0 }, connect: () => ({ connect(){} }), start(){}, stop(){} }),
-    createGain: () => ({ gain:{ setValueAtTime(){}, linearRampToValueAtTime(){}, exponentialRampToValueAtTime(){} }, connect: (n)=>n }),
+    createOscillator() {
+      return { type: '', frequency: makeFrequency(), connect(n) { return { connect() {} }; }, start() {}, stop() {} };
+    },
+    createGain: makeGain,
+    createBiquadFilter() {
+      return { type: '', frequency: makeFrequency(), Q: { value: 0 }, connect(n) { return n; } };
+    },
     destination: {},
   };
   const api = wireUp({
@@ -60,4 +82,119 @@ test('sound select is populated from SOUNDS', () => {
   const { document } = setup();
   const sound = document.getElementById('sound');
   assert.ok(sound.options.length >= 3);
+});
+
+// ── Feature B: accent toggle ──────────────────────────────────────────────
+
+test('accent-toggle: starts aria-checked="true"', () => {
+  const { document } = setup();
+  const toggle = document.getElementById('accent-toggle');
+  assert.equal(toggle.getAttribute('aria-checked'), 'true');
+});
+
+test('accent-toggle: clicking flips aria-checked to "false"', () => {
+  const { document } = setup();
+  const toggle = document.getElementById('accent-toggle');
+  toggle.click();
+  assert.equal(toggle.getAttribute('aria-checked'), 'false');
+});
+
+test('accent-toggle: second click flips aria-checked back to "true"', () => {
+  const { document } = setup();
+  const toggle = document.getElementById('accent-toggle');
+  toggle.click();
+  toggle.click();
+  assert.equal(toggle.getAttribute('aria-checked'), 'true');
+});
+
+// ── Feature A: click-to-edit BPM ─────────────────────────────────────────
+
+test('click-to-edit BPM: bpm-input is hidden by default', () => {
+  const { document } = setup();
+  const input = document.getElementById('bpm-input');
+  assert.ok(input.hidden, 'bpm-input should be hidden initially');
+});
+
+test('click-to-edit BPM: clicking the edit trigger reveals bpm-input and hides bpm display', () => {
+  const { document } = setup();
+  const trigger = document.getElementById('bpm-edit-trigger');
+  const bpmDisplay = document.getElementById('bpm');
+  const bpmInput = document.getElementById('bpm-input');
+  trigger.click();
+  assert.equal(bpmInput.hidden, false, 'bpm-input should be visible after clicking trigger');
+  assert.equal(bpmDisplay.hidden, true, 'bpm display should be hidden while editing');
+});
+
+test('click-to-edit BPM: dispatching change event commits new value to display', () => {
+  const { document, window } = setup();
+  const trigger = document.getElementById('bpm-edit-trigger');
+  const bpmDisplay = document.getElementById('bpm');
+  const bpmInput = document.getElementById('bpm-input');
+
+  // Open edit mode
+  trigger.click();
+  assert.equal(bpmInput.hidden, false);
+
+  // Set a new value and dispatch change
+  bpmInput.value = '150';
+  bpmInput.dispatchEvent(new window.Event('change'));
+
+  // Input should be hidden, display should show the new value
+  assert.equal(bpmInput.hidden, true, 'bpm-input should be hidden after committing');
+  assert.equal(bpmDisplay.hidden, false, 'bpm display should be visible after committing');
+  assert.equal(bpmDisplay.textContent, '150', 'bpm display should show the new tempo');
+});
+
+test('click-to-edit BPM: Enter key commits the value', () => {
+  const { document, window } = setup();
+  const trigger = document.getElementById('bpm-edit-trigger');
+  const bpmDisplay = document.getElementById('bpm');
+  const bpmInput = document.getElementById('bpm-input');
+
+  trigger.click();
+  bpmInput.value = '80';
+  bpmInput.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+  assert.equal(bpmDisplay.textContent, '80');
+  assert.equal(bpmInput.hidden, true);
+});
+
+test('click-to-edit BPM: Escape cancels without changing the value', () => {
+  const { document, window } = setup();
+  const trigger = document.getElementById('bpm-edit-trigger');
+  const bpmDisplay = document.getElementById('bpm');
+  const bpmInput = document.getElementById('bpm-input');
+
+  // BPM starts at 120
+  assert.equal(bpmDisplay.textContent, '120');
+
+  trigger.click();
+  bpmInput.value = '999'; // out of range — would clamp, but we cancel
+  bpmInput.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+  // Value should still be 120 (cancelled)
+  assert.equal(bpmDisplay.textContent, '120');
+  assert.equal(bpmInput.hidden, true);
+});
+
+test('click-to-edit BPM: typing in bpm-input does not trigger Space/start toggle', () => {
+  const { document, window } = setup();
+  const trigger = document.getElementById('bpm-edit-trigger');
+  const bpmInput = document.getElementById('bpm-input');
+  const startBtn = document.getElementById('start');
+
+  // Open edit
+  trigger.click();
+  assert.equal(bpmInput.hidden, false);
+
+  // Simulate Space keydown while input is active element — should NOT toggle start
+  // (jsdom doesn't actually focus, so we check activeElement manually — instead
+  //  we dispatch on the input and verify the keyboard handler skips editable elements)
+  assert.equal(startBtn.getAttribute('aria-pressed'), 'false');
+  // The keyboard handler checks document.activeElement.tagName === 'input'
+  // which in jsdom is the bpmInput once we set focus manually:
+  bpmInput.focus();
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+  // Still false — Space was consumed by the input, not the global handler
+  assert.equal(startBtn.getAttribute('aria-pressed'), 'false');
 });

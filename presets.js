@@ -5,7 +5,7 @@ export const SCHEMA_VERSION = 1;
 export function defaultState() {
   return {
     version: SCHEMA_VERSION,
-    settings: { bpm: 120, beatsPerBar: 4, subdivision: 1, sound: 'wood', visual: 'pendulum' },
+    settings: { bpm: 120, beatsPerBar: 4, subdivision: 1, sound: 'wood', visual: 'pendulum', accent: true },
     presets: [],
   };
 }

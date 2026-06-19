@@ -17,7 +17,7 @@ function fakeStorage(initial = {}) {
 test('defaultState: 120 BPM, 4/4, no subdivision, wood, pendulum, no presets', () => {
   const s = defaultState();
   assert.equal(s.version, SCHEMA_VERSION);
-  assert.deepEqual(s.settings, { bpm: 120, beatsPerBar: 4, subdivision: 1, sound: 'wood', visual: 'pendulum' });
+  assert.deepEqual(s.settings, { bpm: 120, beatsPerBar: 4, subdivision: 1, sound: 'wood', visual: 'pendulum', accent: true });
   assert.deepEqual(s.presets, []);
 });
 

@@ -39,27 +39,30 @@ export function wireUp({
 
   // ── DOM refs ─────────────────────────────────────────────────────────────
   const $ = (id) => document.getElementById(id);
-  const elBpm        = $('bpm');
-  const elTempoMark  = $('tempo-mark');
-  const elSigLabel   = $('sig-label');
-  const elBeats      = $('beats');
-  const elBpmSlider  = $('bpm-slider');
-  const elBpmDown    = $('bpm-down');
-  const elBpmUp      = $('bpm-up');
-  const elTap        = $('tap');
-  const elBeatsDown  = $('beats-down');
-  const elBeatsUp    = $('beats-up');
-  const elSubdivision = $('subdivision');
-  const elSound      = $('sound');
-  const elVisualToggle = $('visual-toggle');
-  const elStart      = $('start');
-  const elSavePreset = $('save-preset');
-  const elPresetList = $('preset-list');
-  const elPendulum   = $('pendulum');
-  const elArm        = $('arm');
-  const elPulseRing  = $('pulse-ring');
-  const elBeatDots   = $('beat-dots');
-  const elThemeToggle = $('theme-toggle');
+  const elBpm           = $('bpm');
+  const elBpmInput      = $('bpm-input');
+  const elBpmEditTrigger = $('bpm-edit-trigger');
+  const elTempoMark     = $('tempo-mark');
+  const elSigLabel      = $('sig-label');
+  const elBeats         = $('beats');
+  const elBpmSlider     = $('bpm-slider');
+  const elBpmDown       = $('bpm-down');
+  const elBpmUp         = $('bpm-up');
+  const elTap           = $('tap');
+  const elBeatsDown     = $('beats-down');
+  const elBeatsUp       = $('beats-up');
+  const elSubdivision   = $('subdivision');
+  const elSound         = $('sound');
+  const elVisualToggle  = $('visual-toggle');
+  const elStart         = $('start');
+  const elSavePreset    = $('save-preset');
+  const elPresetList    = $('preset-list');
+  const elPendulum      = $('pendulum');
+  const elArm           = $('arm');
+  const elPulseRing     = $('pulse-ring');
+  const elBeatDots      = $('beat-dots');
+  const elThemeToggle   = $('theme-toggle');
+  const elAccentToggle  = $('accent-toggle');
 
   // ── Tap tempo ────────────────────────────────────────────────────────────
   const tapper = createTapTempo({ resetGapMs: 2000, maxTaps: 4 });
@@ -81,12 +84,17 @@ export function wireUp({
 
   function renderDots(activeBeat) {
     const b = state.settings.beatsPerBar;
-    // Rebuild dots if count changed
-    if (elBeatDots.children.length !== b) {
+    const accentOn = state.settings.accent;
+    // Rebuild dots if count changed OR if accent state changed (beat-one class)
+    const needsRebuild = elBeatDots.children.length !== b
+      || (elBeatDots.dataset.accent !== String(accentOn));
+    if (needsRebuild) {
       elBeatDots.innerHTML = '';
+      elBeatDots.dataset.accent = String(accentOn);
       for (let i = 0; i < b; i++) {
         const dot = document.createElement('div');
-        dot.className = 'dot' + (i === 0 ? ' beat-one' : '');
+        // beat-one class (enlarged green) only when accent is on
+        dot.className = 'dot' + (i === 0 && accentOn ? ' beat-one' : '');
         elBeatDots.appendChild(dot);
       }
     }
@@ -108,6 +116,15 @@ export function wireUp({
     elPendulum.classList.toggle('mode-pendulum', mode === 'pendulum');
     elPendulum.classList.toggle('mode-pulse', mode === 'pulse');
     elVisualToggle.textContent = mode === 'pendulum' ? 'Pendulum' : 'Pulse';
+  }
+
+  function renderAccentToggle() {
+    const on = state.settings.accent;
+    elAccentToggle.setAttribute('aria-checked', String(on));
+    elAccentToggle.classList.toggle('pill-toggle--on', on);
+    elAccentToggle.classList.toggle('pill-toggle--off', !on);
+    const textEl = elAccentToggle.querySelector('.pill-toggle__text');
+    if (textEl) textEl.textContent = on ? 'On' : 'Off';
   }
 
   function renderPresets() {
@@ -153,6 +170,7 @@ export function wireUp({
     renderSig();
     renderDots(undefined);
     renderVisualMode();
+    renderAccentToggle();
     elSubdivision.value = String(state.settings.subdivision);
     elSound.value = state.settings.sound;
     renderPresets();
@@ -182,8 +200,14 @@ export function wireUp({
   }
 
   function onSchedule(time, info) {
-    // Play audio click
-    playClick(audioContext, time, voice(state.settings.sound, info));
+    // Accent is on if the setting is on AND this is beat 1 (isAccent)
+    const accentOn = state.settings.accent && info.isAccent;
+
+    // Play audio click — use accentOn for accent emphasis
+    playClick(audioContext, time, voice(state.settings.sound, {
+      isAccent: accentOn,
+      isSubdivision: info.isSubdivision,
+    }));
 
     // Track main beats in the beat queue for getBeatWindow()
     if (!info.isSubdivision) {
@@ -288,6 +312,59 @@ export function wireUp({
     }
   }
 
+  // ── BPM click-to-edit ─────────────────────────────────────────────────────
+
+  function openBpmEdit() {
+    elBpmInput.value = String(state.settings.bpm);
+    elBpmInput.hidden = false;
+    elBpm.hidden = true;
+    // Focus and select for immediate typing
+    win.setTimeout(() => {
+      elBpmInput.focus();
+      elBpmInput.select();
+    }, 0);
+  }
+
+  function commitBpmEdit() {
+    const val = clampBpm(Number(elBpmInput.value));
+    state = setSettings(state, { bpm: val });
+    renderBpm();
+    persist();
+    closeBpmEdit();
+  }
+
+  function closeBpmEdit() {
+    elBpmInput.hidden = true;
+    elBpm.hidden = false;
+    // Restore focus to the edit trigger
+    if (elBpmEditTrigger) elBpmEditTrigger.focus();
+  }
+
+  // Trigger: clicking the display output or the pencil button
+  elBpm.addEventListener('click', openBpmEdit);
+  if (elBpmEditTrigger) {
+    elBpmEditTrigger.addEventListener('click', openBpmEdit);
+  }
+
+  elBpmInput.addEventListener('change', commitBpmEdit);
+
+  elBpmInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitBpmEdit();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      closeBpmEdit();
+    }
+  });
+
+  elBpmInput.addEventListener('blur', () => {
+    // Only commit if still visible (blur fires before Escape can close in some browsers)
+    if (!elBpmInput.hidden) {
+      commitBpmEdit();
+    }
+  });
+
   // ── Control event handlers ────────────────────────────────────────────────
 
   elBpmSlider.addEventListener('input', () => {
@@ -357,6 +434,17 @@ export function wireUp({
       pendulum.start();
     }
   });
+
+  // Accent toggle
+  if (elAccentToggle) {
+    elAccentToggle.addEventListener('click', () => {
+      state = setSettings(state, { accent: !state.settings.accent });
+      renderAccentToggle();
+      // Rebuild dots to reflect new accent state
+      renderDots(undefined);
+      persist();
+    });
+  }
 
   elStart.addEventListener('click', toggleStart);
 
