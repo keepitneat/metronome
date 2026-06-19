@@ -194,6 +194,19 @@
         <h2 class="presets-heading">Presets</h2>
         <button id="save-preset" class="save-preset-btn">Save preset</button>
       </div>
+      <!-- Inline preset naming form — revealed when Save preset is clicked -->
+      <div id="preset-name-form" class="preset-name-form" hidden>
+        <input
+          type="text"
+          id="preset-name-input"
+          class="preset-name-input"
+          aria-label="Preset name"
+          placeholder="Name this preset"
+          maxlength="40"
+        >
+        <button id="preset-name-save" class="preset-name-save-btn">Save</button>
+        <button id="preset-name-cancel" class="preset-name-cancel-btn" aria-label="Cancel">✕</button>
+      </div>
       <ul id="preset-list" aria-label="Saved presets"></ul>
     </section>
 

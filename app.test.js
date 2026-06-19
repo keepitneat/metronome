@@ -42,7 +42,6 @@ function setup() {
   const api = wireUp({
     document, window: dom.window, storage,
     makeAudioContext: () => audioContext,
-    promptFn: () => 'Test',
   });
   return { document, window: dom.window, storage, audioContext, api };
 }
@@ -71,11 +70,62 @@ test('saving then loading a preset restores BPM to the UI', () => {
   const slider = document.getElementById('bpm-slider');
   slider.value = '132';
   slider.dispatchEvent(new window.Event('input'));
-  document.getElementById('save-preset').click();        // promptFn returns 'Test'
-  slider.value = '60'; slider.dispatchEvent(new window.Event('input'));
+
+  // Open the inline preset naming form
+  document.getElementById('save-preset').click();
+
+  // Type the name into the inline input and commit via the Save button
+  const nameInput = document.getElementById('preset-name-input');
+  nameInput.value = 'Test';
+  document.getElementById('preset-name-save').click();
+
+  // A chip should now appear in the preset list
+  assert.ok(document.querySelector('#preset-list .preset-chip'), 'a chip should appear in #preset-list');
+
+  // Change BPM to something different
+  slider.value = '60';
+  slider.dispatchEvent(new window.Event('input'));
+
+  // Click the load button (first button inside the chip)
   const presetBtn = document.querySelector('#preset-list button'); // the load button for the saved preset
   presetBtn.click();
   assert.equal(document.getElementById('bpm').textContent, '132');
+});
+
+test('inline preset form: hidden by default, revealed after clicking #save-preset', () => {
+  const { document } = setup();
+  const form = document.getElementById('preset-name-form');
+  assert.ok(form.hidden, 'preset-name-form should be hidden by default');
+
+  document.getElementById('save-preset').click();
+  assert.equal(form.hidden, false, 'preset-name-form should be visible after clicking #save-preset');
+});
+
+test('inline preset form: Escape closes the form without saving', () => {
+  const { document, window } = setup();
+  document.getElementById('save-preset').click();
+
+  const form = document.getElementById('preset-name-form');
+  assert.equal(form.hidden, false, 'form should be open');
+
+  const nameInput = document.getElementById('preset-name-input');
+  nameInput.value = 'ShouldNotSave';
+  nameInput.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+  assert.ok(form.hidden, 'form should be hidden after Escape');
+  assert.equal(document.querySelectorAll('#preset-list .preset-chip').length, 0, 'no chip should be saved');
+});
+
+test('inline preset form: Enter key commits the preset', () => {
+  const { document, window } = setup();
+  document.getElementById('save-preset').click();
+
+  const nameInput = document.getElementById('preset-name-input');
+  nameInput.value = 'ViaEnter';
+  nameInput.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+  assert.ok(document.querySelector('#preset-list .preset-chip'), 'chip should appear after Enter');
+  assert.ok(document.getElementById('preset-name-form').hidden, 'form should close after Enter');
 });
 
 test('sound select is populated from SOUNDS', () => {

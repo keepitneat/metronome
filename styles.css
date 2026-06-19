@@ -632,71 +632,169 @@ body {
   color: var(--accent);
 }
 
-/* Preset list — app.js populates */
+/* Preset list — wrapping row of chips */
 #preset-list {
   list-style: none;
+  padding: 0;
+  margin: 0;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-/* Preset item — expected class structure for app.js */
-#preset-list .preset-item {
+/* Each preset renders as a single cohesive pill/chip */
+.preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  background: var(--ctrl);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  overflow: hidden;          /* clip children so they sit flush inside the pill */
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.preset-chip:hover,
+.preset-chip:focus-within {
+  border-color: var(--brass);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brass) 18%, transparent);
+}
+
+/* Load button — the main clickable name label */
+.preset-chip__load {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  padding: 0.35rem 0.6rem 0.35rem 0.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.1s ease;
+  /* Extend focus ring to the chip border via :focus-within above */
+  outline: none;
+}
+
+.preset-chip__load:hover {
+  color: var(--accent);
+}
+
+.preset-chip__load:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 20px 0 0 20px;
+}
+
+/* Delete × button — visually muted, sits right of the name */
+.preset-chip__delete {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-left: 1px solid var(--border);
+  padding: 0.35rem 0.6rem;
+  cursor: pointer;
+  line-height: 1;
+  opacity: 0.7;
+  transition: color 0.1s ease, opacity 0.1s ease, background 0.1s ease;
+  outline: none;
+}
+
+.preset-chip__delete:hover {
+  opacity: 1;
+  color: #c0392b;
+  background: color-mix(in srgb, #c0392b 10%, transparent);
+}
+
+.preset-chip__delete:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 0 20px 20px 0;
+}
+
+/* ─── Inline preset naming form ─────────────────────────────────── */
+
+.preset-name-form {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
+}
+
+.preset-name-form[hidden] {
+  display: none;
+}
+
+.preset-name-input {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--text);
   background: var(--ctrl);
   border: 1px solid var(--border);
   border-radius: 8px;
-}
-
-#preset-list .preset-name {
-  font-family: var(--mono);
-  font-size: 0.85rem;
-  color: var(--text);
+  padding: 0.3rem 0.6rem;
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  transition: border-color 0.12s ease;
 }
 
-#preset-list .preset-load {
-  font-family: var(--mono);
-  font-size: 0.75rem;
-  padding: 0.2rem 0.5rem;
-  border-radius: 4px;
-  border: 1px solid var(--border);
-  background: transparent;
+.preset-name-input::placeholder {
   color: var(--muted);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: color 0.1s ease, border-color 0.1s ease;
+  opacity: 0.7;
 }
 
-#preset-list .preset-load:hover {
-  color: var(--accent);
+.preset-name-input:focus {
+  outline: none;
   border-color: var(--accent);
 }
 
-#preset-list .preset-delete {
-  font-family: var(--mono);
-  font-size: 0.75rem;
-  padding: 0.2rem 0.4rem;
-  border-radius: 4px;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  flex-shrink: 0;
-  opacity: 0.6;
-  transition: opacity 0.1s ease, color 0.1s ease;
+.preset-name-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-color: var(--accent);
+  border-radius: 8px;
 }
 
-#preset-list .preset-delete:hover {
+.preset-name-save-btn {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.3rem 0.7rem;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.1s ease, color 0.1s ease;
+  flex-shrink: 0;
+}
+
+.preset-name-save-btn:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.preset-name-cancel-btn {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  padding: 0.3rem 0.4rem;
+  cursor: pointer;
+  border-radius: 4px;
+  opacity: 0.7;
+  transition: opacity 0.1s ease, color 0.1s ease;
+  flex-shrink: 0;
+}
+
+.preset-name-cancel-btn:hover {
   opacity: 1;
-  color: #c0392b;
+  color: var(--text);
 }
 
 /* ─── Hero section ─────────────────────────────────────────────── */

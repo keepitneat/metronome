@@ -11,7 +11,7 @@ import { THEME_STATES, normalizeTheme, themeAttr } from './theme.js';
 let presetSeq = 0;
 
 // --------------------------------------------------------------------------
-// wireUp: inject document, window, storage, makeAudioContext, promptFn
+// wireUp: inject document, window, storage, makeAudioContext
 // Returns an api object (for testing hooks).
 // --------------------------------------------------------------------------
 export function wireUp({
@@ -19,7 +19,6 @@ export function wireUp({
   window: win,
   storage,
   makeAudioContext = () => new (win.AudioContext || win.webkitAudioContext)(),
-  promptFn = (msg) => win.prompt(msg),
 } = {}) {
 
   // ── State ────────────────────────────────────────────────────────────────
@@ -55,8 +54,12 @@ export function wireUp({
   const elSound         = $('sound');
   const elVisualToggle  = $('visual-toggle');
   const elStart         = $('start');
-  const elSavePreset    = $('save-preset');
-  const elPresetList    = $('preset-list');
+  const elSavePreset       = $('save-preset');
+  const elPresetList       = $('preset-list');
+  const elPresetNameForm   = $('preset-name-form');
+  const elPresetNameInput  = $('preset-name-input');
+  const elPresetNameSave   = $('preset-name-save');
+  const elPresetNameCancel = $('preset-name-cancel');
   const elPendulum      = $('pendulum');
   const elArm           = $('arm');
   const elPulseRing     = $('pulse-ring');
@@ -131,9 +134,11 @@ export function wireUp({
     elPresetList.innerHTML = '';
     state.presets.forEach((preset) => {
       const li = document.createElement('li');
+      li.className = 'preset-chip';
       // LOAD button must be first inside the li (test relies on this)
       const loadBtn = document.createElement('button');
       loadBtn.textContent = preset.name;
+      loadBtn.className = 'preset-chip__load';
       loadBtn.setAttribute('aria-label', `Load preset ${preset.name}`);
       loadBtn.addEventListener('click', () => {
         state = setSettings(state, preset.settings);
@@ -142,6 +147,7 @@ export function wireUp({
       });
       const delBtn = document.createElement('button');
       delBtn.textContent = '×';
+      delBtn.className = 'preset-chip__delete';
       delBtn.setAttribute('aria-label', `Delete preset ${preset.name}`);
       delBtn.addEventListener('click', () => {
         state = deletePreset(state, preset.id);
@@ -451,13 +457,47 @@ export function wireUp({
     applyTheme(currentTheme);
   });
 
-  elSavePreset.addEventListener('click', () => {
-    const name = promptFn('Preset name');
+  // ── Inline preset naming form ─────────────────────────────────────────────
+
+  function openPresetForm() {
+    elPresetNameForm.hidden = false;
+    elPresetNameInput.value = '';
+    // Defer focus so the hidden→visible transition doesn't fight the browser
+    win.setTimeout(() => elPresetNameInput.focus(), 0);
+  }
+
+  function closePresetForm() {
+    elPresetNameForm.hidden = true;
+    elPresetNameInput.value = '';
+    elSavePreset.focus();
+  }
+
+  function commitPreset() {
+    const name = elPresetNameInput.value.trim();
     if (!name) return;
     const id = 'p' + Date.now().toString(36) + '-' + (++presetSeq);
     state = addPreset(state, id, name, { ...state.settings });
     persist();
     renderPresets();
+    closePresetForm();
+  }
+
+  elSavePreset.addEventListener('click', openPresetForm);
+
+  elPresetNameSave.addEventListener('click', commitPreset);
+
+  if (elPresetNameCancel) {
+    elPresetNameCancel.addEventListener('click', closePresetForm);
+  }
+
+  elPresetNameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitPreset();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      closePresetForm();
+    }
   });
 
   // ── Keyboard ──────────────────────────────────────────────────────────────
