@@ -441,6 +441,9 @@ export function wireUp({
 
   elStart.addEventListener('click', toggleStart);
 
+  // Tapping the pendulum stage also toggles start/stop
+  elPendulum.addEventListener('click', toggleStart);
+
   elThemeToggle.addEventListener('click', () => {
     const idx = THEME_STATES.indexOf(currentTheme);
     currentTheme = THEME_STATES[(idx + 1) % THEME_STATES.length];

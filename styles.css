@@ -229,38 +229,32 @@ body {
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  cursor: pointer;   /* tappable to start/stop */
 }
 
 /* ── Pendulum arm ──
    transform-origin is bottom center so it pivots at the base.
    NO CSS transition on transform — JS (rAF loop) drives the rotation
-   directly. A transition would lag behind and cause audible drift. */
+   directly. A transition would lag behind and cause audible drift.
+   Children are absolutely positioned so the weight can sit partway down the rod. */
 #arm {
   position: absolute;
   bottom: 24px;          /* rests at pivot level */
   left: 50%;
   margin-left: calc(var(--weight-size) / -2);  /* centers arm without transform */
   width: var(--weight-size);                    /* explicit width = weight diameter */
+  height: var(--arm-height);                    /* explicit height for abs children */
   transform: rotate(0deg);
   transform-origin: bottom center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
   /* IMPORTANT: no transition on transform — pendulum motion is JS-driven */
 }
 
-.arm-weight {
-  width: var(--weight-size);
-  height: var(--weight-size);
-  border-radius: 50%;
-  background: var(--brass);
-  flex-shrink: 0;
-  /* Weight is visually larger than other dots — size alone distinguishes it */
-  box-shadow: 0 2px 6px var(--shadow);
-}
-
+/* The rod runs the full arm height */
 .arm-rod {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
   width: var(--arm-width);
   height: var(--arm-height);
   background: var(--ink);
@@ -268,13 +262,32 @@ body {
   opacity: 0.7;
 }
 
+/* Weight sits ~35% down from the top of the rod (upper-middle, like a real metronome) */
+.arm-weight {
+  position: absolute;
+  top: calc(var(--arm-height) * 0.35 - var(--weight-size) / 2);
+  left: 50%;
+  transform: translateX(-50%);
+  width: var(--weight-size);
+  height: var(--weight-size);
+  border-radius: 50%;
+  background: var(--brass);
+  /* Weight is visually larger than other dots — size alone distinguishes it */
+  box-shadow: 0 2px 6px var(--shadow);
+  z-index: 1;
+}
+
+/* Pivot dot sits at the very bottom of the arm */
 .arm-pivot {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
   width: 12px;
   height: 12px;
   border-radius: 50%;
   background: var(--ink);
   opacity: 0.5;
-  flex-shrink: 0;
 }
 
 /* ── Pulse ring ──
@@ -707,8 +720,19 @@ body {
 
 .bpm-display-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 0.4rem;
+}
+
+/* Shared slot: #bpm and #bpm-input occupy the same space.
+   CSS grid with a single cell so swapping visibility never shifts layout. */
+.bpm-slot {
+  display: grid;
+  grid-template-areas: 'bpm-cell';
+}
+
+.bpm-slot > * {
+  grid-area: bpm-cell;
 }
 
 /* Big BPM number */
@@ -721,13 +745,14 @@ body {
   letter-spacing: -0.03em;
   display: block;
   cursor: pointer;
+  text-align: center;
 }
 
 #bpm:hover {
   color: var(--accent);
 }
 
-/* Small pencil/edit button beside BPM */
+/* Small pencil/edit button beside BPM — hidden while editing */
 .bpm-edit-btn {
   background: transparent;
   border: none;
@@ -741,7 +766,6 @@ body {
   opacity: 0.6;
   transition: opacity 0.1s ease, color 0.1s ease;
   flex-shrink: 0;
-  /* Vertically aligned with baseline of BPM number */
   align-self: center;
 }
 
@@ -750,20 +774,23 @@ body {
   color: var(--accent);
 }
 
-/* Inline BPM number input — shown when editing */
+/* Inline BPM number input — visually matches the big number, shares same slot */
 .bpm-inline-input {
   font-family: var(--mono);
   font-weight: 500;
-  font-size: clamp(3rem, 15vw, 5rem);
+  font-size: clamp(4rem, 18vw, 6rem);
   line-height: 1;
   color: var(--ink);
   letter-spacing: -0.03em;
   text-align: center;
-  width: 5ch;
-  background: color-mix(in srgb, var(--accent) 6%, var(--bg));
-  border: 2px solid var(--accent);
-  border-radius: 8px;
-  padding: 0.1rem 0.3rem;
+  /* Width for up to 3 digits — matches the output element visually */
+  width: 3.5ch;
+  /* Transparent background, no heavy border — subtle underline on focus only */
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid var(--accent);
+  border-radius: 0;
+  padding: 0;
   /* Remove number input spinner arrows */
   -moz-appearance: textfield;
   appearance: textfield;
@@ -776,8 +803,8 @@ body {
 }
 
 .bpm-inline-input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: none;
+  border-bottom-color: var(--accent);
 }
 
 /* ─── Readout meta (BPM label, tempo word, sig) ─────────────────── */

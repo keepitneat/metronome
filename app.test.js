@@ -198,3 +198,22 @@ test('click-to-edit BPM: typing in bpm-input does not trigger Space/start toggle
   // Still false — Space was consumed by the input, not the global handler
   assert.equal(startBtn.getAttribute('aria-pressed'), 'false');
 });
+
+// ── Feature: tap pendulum stage to start/stop ─────────────────────────────
+
+test('tap pendulum stage: clicking #pendulum toggles aria-pressed on #start', () => {
+  const { document } = setup();
+  const pendulum = document.getElementById('pendulum');
+  const startBtn = document.getElementById('start');
+
+  // Initially stopped
+  assert.equal(startBtn.getAttribute('aria-pressed'), 'false');
+
+  // First click — should start
+  pendulum.click();
+  assert.equal(startBtn.getAttribute('aria-pressed'), 'true');
+
+  // Second click — should stop
+  pendulum.click();
+  assert.equal(startBtn.getAttribute('aria-pressed'), 'false');
+});

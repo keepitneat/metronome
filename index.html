@@ -50,7 +50,7 @@
     -->
     <section class="hero-section" aria-label="Metronome display">
 
-      <div id="pendulum" class="mode-pendulum" aria-hidden="true">
+      <div id="pendulum" class="mode-pendulum" aria-hidden="true" title="Click to start / stop">
         <!-- Arm: JS sets style.transform = rotate(Xdeg). NO CSS transition on
              transform — any CSS transition fights the rAF loop and causes drift. -->
         <div id="arm">
@@ -67,9 +67,23 @@
 
       <!-- ─── Readout ──────────────────────────────────────────────── -->
       <div class="bpm-edit-wrap">
-        <!-- Clickable BPM display. The <button> is the keyboard-operable trigger. -->
+        <!-- Shared slot: #bpm and #bpm-input occupy the same grid cell.
+             Clicking #bpm or #bpm-edit-trigger swaps which one is visible. -->
         <div class="bpm-display-row">
-          <output id="bpm" aria-live="polite">120</output>
+          <div class="bpm-slot">
+            <output id="bpm" aria-live="polite">120</output>
+            <!-- Inline BPM editor — replaces the number in-place when editing -->
+            <input
+              type="number"
+              id="bpm-input"
+              min="30"
+              max="250"
+              step="1"
+              hidden
+              aria-label="Set tempo (BPM)"
+              class="bpm-inline-input"
+            >
+          </div>
           <button
             id="bpm-edit-trigger"
             class="bpm-edit-btn"
@@ -84,17 +98,6 @@
             </svg>
           </button>
         </div>
-        <!-- Inline BPM editor — hidden until trigger is clicked -->
-        <input
-          type="number"
-          id="bpm-input"
-          min="30"
-          max="250"
-          step="1"
-          hidden
-          aria-label="Set tempo (BPM)"
-          class="bpm-inline-input"
-        >
       </div>
 
       <div class="readout-meta">
