@@ -1118,6 +1118,93 @@ body {
   }
 }
 
+/* ─── Install affordance ────────────────────────────────────────── */
+/*
+  Shown only when an install path exists (app.js removes `hidden`).
+  Lives between <main> and <footer>, outside the #app max-width container,
+  so it uses the same full-width footer band treatment.
+*/
+
+.install-group {
+  width: 100%;
+  max-width: 480px;
+  padding: 0.85rem 1.25rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.install-group[hidden] {
+  display: none;
+}
+
+.install-label {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Install button — mirrors save-preset-btn but with accent border */
+.install-btn {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 0.4rem 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  align-self: flex-start;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+
+.install-btn:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.install-btn[hidden] {
+  display: none;
+}
+
+/* Dismissed hint — muted secondary text */
+.install-hint {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin: 0;
+}
+
+.install-hint[hidden] {
+  display: none;
+}
+
+/* Step-by-step install instructions (iOS / Firefox Android / macOS Safari) */
+.install-steps {
+  list-style: decimal;
+  padding-left: 1.25rem;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.install-steps[hidden] {
+  display: none;
+}
+
+.install-steps strong {
+  color: var(--ink);
+}
+
 /* ─── Footer ────────────────────────────────────────────────────── */
 
 .app-footer {

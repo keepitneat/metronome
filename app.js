@@ -6,6 +6,7 @@ import { createPendulum, beatWindow } from './pendulum.js';
 import { createTapTempo } from './taptempo.js';
 import { loadState, saveState, setSettings, addPreset, deletePreset } from './presets.js';
 import { THEME_STATES, normalizeTheme, themeAttr } from './theme.js';
+import { isIosSafari, isFirefoxAndroid, isMacosSafari, isStandalone, installAffordance } from './install.js';
 
 // Monotonic counter for collision-safe preset IDs (timestamp alone can repeat in tests)
 let presetSeq = 0;
@@ -532,6 +533,93 @@ export function wireUp({
       }
     }
   });
+
+  // ── Install affordance ────────────────────────────────────────────────────
+
+  const $installGroup    = $('install-group');
+  const $installButton   = $('install-button');
+  const $installIos      = $('install-ios');
+  const $installFirefoxAndroid = $('install-firefox-android');
+  const $installMacosSafari   = $('install-macos-safari');
+  const $installDismissed     = $('install-dismissed');
+
+  // beforeinstallprompt is Chromium-only and fires once: preventDefault suppresses
+  // the legacy mini-infobar, and we stash the event so the Install button can
+  // replay it on a user gesture (it can't be re-fired manually otherwise).
+  let deferredInstallPrompt = null;
+
+  // Set when the user dismisses the OS install dialog. We can't re-prompt without
+  // a reload, so we keep the group visible with a manual hint instead of vanishing.
+  let installPromptDismissed = false;
+
+  // UA-derived flags are session-constant — compute once. A touch-capable
+  // Macintosh is iPadOS (see isIosSafari), so thread maxTouchPoints through.
+  const isTouchDevice = win.navigator.maxTouchPoints > 1;
+  const UA_FLAGS = {
+    iosSafari: isIosSafari(win.navigator.userAgent, isTouchDevice),
+    firefoxAndroid: isFirefoxAndroid(win.navigator.userAgent),
+    macosSafari: isMacosSafari(win.navigator.userAgent, isTouchDevice),
+  };
+
+  // standalone + promptAvailable are the reactive inputs; merge them onto the
+  // session-constant UA flags.
+  function installContext() {
+    return {
+      ...UA_FLAGS,
+      standalone: isStandalone({
+        displayModeStandalone: win.matchMedia('(display-mode: standalone)').matches,
+        navigatorStandalone: win.navigator.standalone === true,
+      }),
+      promptAvailable: deferredInstallPrompt !== null,
+    };
+  }
+
+  const INSTALL_ELEMENTS = {
+    'install-button': $installButton,
+    'ios-instructions': $installIos,
+    'firefox-android-instructions': $installFirefoxAndroid,
+    'macos-safari-instructions': $installMacosSafari,
+  };
+
+  function renderInstallAffordance() {
+    const state = installAffordance(installContext());
+    for (const [name, el] of Object.entries(INSTALL_ELEMENTS)) {
+      el.hidden = name !== state;
+    }
+    // The dismiss hint rides alongside the Chromium button: once the user has
+    // dismissed the prompt the button is gone, but the hint keeps the entry point.
+    $installDismissed.hidden = !(installPromptDismissed && state === 'none');
+    $installGroup.hidden = state === 'none' && !installPromptDismissed;
+  }
+
+  win.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    renderInstallAffordance();
+  });
+
+  // Once installed, drop the affordance for the rest of the session.
+  win.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    installPromptDismissed = false;
+    renderInstallAffordance();
+  });
+
+  $installButton.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    // A prompt event is single-use; clear it before awaiting so a double-click
+    // can't replay a consumed event.
+    const prompt = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    await prompt.prompt();
+    // On 'accepted' the appinstalled listener hides the affordance; on 'dismissed'
+    // keep the group visible with a manual hint, since the event can't be re-fired.
+    const { outcome } = await prompt.userChoice;
+    if (outcome === 'dismissed') installPromptDismissed = true;
+    renderInstallAffordance();
+  });
+
+  renderInstallAffordance();
 
   // ── Initial render ────────────────────────────────────────────────────────
   populateSoundSelect();

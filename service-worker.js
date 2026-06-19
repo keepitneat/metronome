@@ -2,12 +2,12 @@
  * PWA install. Bump CACHE_VERSION on any import-graph change (new module →
  * add to APP_SHELL AND bump the version). Network-first; cache is the fallback. */
 
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE_NAME = `just-the-metronome-${CACHE_VERSION}`;
 
 const APP_SHELL = [
   '/', '/index.html', '/styles.css',
-  '/app.js', '/tempo.js', '/scheduler.js', '/sound.js',
+  '/app.js', '/install.js', '/tempo.js', '/scheduler.js', '/sound.js',
   '/pendulum.js', '/taptempo.js', '/presets.js', '/theme.js',
   '/privacy/',
   '/manifest.json',

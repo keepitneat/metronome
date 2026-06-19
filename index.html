@@ -212,6 +212,33 @@
 
   </main>
 
+  <!-- ─── Install affordance ──────────────────────────────────────── -->
+  <!-- Hidden by default; app.js un-hides when an install path is available.
+       IDs are load-bearing — app.js resolves them by id. -->
+  <div id="install-group" class="install-group" hidden>
+    <span class="install-label">Install app</span>
+    <button id="install-button" type="button" class="install-btn" hidden>Install this app</button>
+    <p id="install-dismissed" class="install-hint" hidden>You can install anytime from your browser's menu.</p>
+    <ol id="install-ios" class="install-steps" hidden>
+      <li>Tap the Share button
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true" style="vertical-align:middle;margin-left:0.2em">
+          <path d="M8 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-2"/>
+          <polyline points="8 6 12 2 16 6"/>
+          <line x1="12" y1="2" x2="12" y2="14"/>
+        </svg>
+      </li>
+      <li>Choose <strong>Add to Home Screen</strong></li>
+    </ol>
+    <ol id="install-firefox-android" class="install-steps" hidden>
+      <li>Open the <span aria-hidden="true">⋮</span> menu</li>
+      <li>Choose <strong>Install</strong> to add it to your home screen</li>
+    </ol>
+    <ol id="install-macos-safari" class="install-steps" hidden>
+      <li>Open the <strong>File</strong> menu</li>
+      <li>Choose <strong>Add to Dock</strong></li>
+    </ol>
+  </div>
+
   <!-- ─── Footer ──────────────────────────────────────────────────── -->
   <footer class="app-footer">
     <p>Part of the <a href="https://keepitneat.app">Keep It Neat</a> series.</p>

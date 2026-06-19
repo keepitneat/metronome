@@ -11,6 +11,15 @@ function setup() {
   const { document } = dom.window;
   const storage = (() => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k,v)=>m.set(k,String(v)) }; })();
 
+  // jsdom 24 does not implement matchMedia — stub it so install wiring works.
+  if (!dom.window.matchMedia) {
+    dom.window.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {} });
+  }
+  // jsdom does not expose maxTouchPoints — default to 0 (non-touch desktop).
+  if (dom.window.navigator.maxTouchPoints === undefined) {
+    Object.defineProperty(dom.window.navigator, 'maxTouchPoints', { value: 0, configurable: true });
+  }
+
   // Full mock — createOscillator needs frequency.setValueAtTime + exponentialRampToValueAtTime
   // to match what sound.js actually calls (line 103–105).
   const makeFrequency = () => ({
@@ -278,4 +287,28 @@ test('tap pendulum stage: clicking #pendulum toggles aria-pressed on #start', ()
   // Second click — should stop
   pendulum.click();
   assert.equal(startBtn.getAttribute('aria-pressed'), 'false');
+});
+
+// ── Feature: PWA install affordance ──────────────────────────────────────────
+
+test('install affordance: beforeinstallprompt reveals #install-button and #install-group', () => {
+  const { window } = setup();
+  const installGroup  = window.document.getElementById('install-group');
+  const installButton = window.document.getElementById('install-button');
+
+  // Before the event fires, both should be hidden (no install path available).
+  assert.ok(installGroup.hidden, 'install-group should be hidden before beforeinstallprompt');
+  assert.ok(installButton.hidden, 'install-button should be hidden before beforeinstallprompt');
+
+  // Simulate Chromium firing beforeinstallprompt.
+  const fakePromptEvent = Object.assign(new window.Event('beforeinstallprompt'), {
+    preventDefault() {},
+    prompt() { return Promise.resolve(); },
+    userChoice: Promise.resolve({ outcome: 'dismissed' }),
+  });
+  window.dispatchEvent(fakePromptEvent);
+
+  // Now the group should be visible and the install button un-hidden.
+  assert.equal(installGroup.hidden, false, 'install-group should be visible after beforeinstallprompt');
+  assert.equal(installButton.hidden, false, 'install-button should be visible after beforeinstallprompt');
 });
